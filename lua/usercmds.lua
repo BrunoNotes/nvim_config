@@ -70,6 +70,7 @@ vim.api.nvim_create_user_command("GenEditorConfig", function(opts)
 [*]
 indent_style = space
 indent_size = 4
+max_line_length = 80
 ]]
 
     local lua_config = [[
