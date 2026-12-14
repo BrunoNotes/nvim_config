@@ -65,7 +65,6 @@ vim.keymap.set("v", "<leader>Y", "\"+Y", { desc = "Copy to system clipboard" })
 vim.keymap.set({ "x", "v", "n" }, "<leader>P", '"+P', { desc = "Paste from system clipboard" })
 vim.keymap.set({ "x", "v", "n" }, "<leader>p", '"+p', { desc = "Paste from system clipboard" })
 
-
 local function getSelection()
     -- does not handle rectangular selection
     local s_start = vim.fn.getpos(".")
@@ -116,9 +115,16 @@ vim.keymap.set("n", "<C-s>", function()
     vim.cmd.w()
 end, { silent = true, desc = "Save file" })
 
+local mc_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+
 vim.keymap.set("n", "<ESC>", function()
-    vim.cmd("nohlsearch")
-end, { desc = "Clear highlights on search" })
+    local has_cursors = #vim.api.nvim_buf_get_extmarks(0, mc_ns, 0, -1, { limit = 1 }) > 0
+    if has_cursors then
+        vim.api.nvim_buf_clear_namespace(0, mc_ns, 0, -1)
+    else
+        vim.cmd("nohlsearch")
+    end
+end, { desc = "Clear multicursors or search highlight" })
 
 vim.keymap.set("n", "n", "nzzzv", { desc = "Keeps the mouse in place while searching" })
 vim.keymap.set("n", "N", "Nzzzv", { desc = "Keeps the mouse in place while searching" })
