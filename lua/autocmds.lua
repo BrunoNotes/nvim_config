@@ -14,11 +14,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
     group = vim.api.nvim_create_augroup("b_highlight_yank", { clear = true }),
     callback = function()
         -- vim.hl.on_yank({ timeout = 50 })
-        -- vim.hl.hl_op({ timeout = 50 })
-        local ok, _ = pcall(vim.hl.on_yank, { timeout = 50 })
-        if not ok then
-            pcall(vim.hl.hl_op, { timeout = 50 })
-        end
+        pcall(vim.hl.hl_op, { timeout = 50 })
     end,
 })
 
