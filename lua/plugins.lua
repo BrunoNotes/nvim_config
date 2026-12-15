@@ -43,6 +43,11 @@ if tokyonight_ok then
     vim.cmd("colorscheme tokyonight")
 end
 
+local mini_icons_ok, mini_icons = pcall(require, "mini.icons")
+if mini_icons_ok then
+    mini_icons.setup()
+end
+
 local oil_ok, oil = pcall(require, "oil")
 if oil_ok then
     oil.setup({
@@ -120,7 +125,7 @@ if ts_ok then
             end
         end,
     })
-    vim.cmd("syntax off")
+    vim.cmd("syntax manual")
 end
 
 --[[
