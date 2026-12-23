@@ -36,7 +36,7 @@ if not ok_lsp then
     print("Unable to start language server")
 end
 
-local reload_debounce = {} 
+local reload_debounce = {}
 
 local function norm_path(p)
     return (vim.fs.normalize(p):lower():gsub("\\", "/"))
@@ -94,8 +94,8 @@ local function notify_new_file(bufnr)
             vim.defer_fn(function() reload_debounce[proj] = nil end, 1000)
             client:notify("workspace/didChangeWatchedFiles", {
                 changes = {
-                    { type = vim.lsp.protocol.FileChangeType.Created, uri = vim.uri_from_fname(fname) },
-                    { type = vim.lsp.protocol.FileChangeType.Changed, uri = vim.uri_from_fname(proj) },
+                    { type = vim.lsp.protocol.FileChangeType.Created, uri = vim.uri.from_fname(fname) },
+                    { type = vim.lsp.protocol.FileChangeType.Changed, uri = vim.uri.from_fname(proj) },
                 },
             })
         end

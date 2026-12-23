@@ -2,7 +2,7 @@ local utils = require("utils");
 
 local text = [[
 ---
-Language:        Cpp
+Language: Cpp
 AllowShortFunctionsOnASingleLine: None
 ColumnLimit: 80
 IndentWidth: 4

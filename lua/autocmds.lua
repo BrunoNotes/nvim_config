@@ -1,5 +1,33 @@
 local utils = require("utils");
 
+-- local function setup_project_persistence(file_path)
+--     local dir = file_path ~= "" and vim.fs.dirname(vim.fs.normalize(file_path)) or vim.uv.cwd()
+--     local root = vim.fs.root(dir, { ".git" }) or dir
+--
+--     local undo_dir = vim.fs.joinpath(root, ".nvim", "undo")
+--     local swap_dir = vim.fs.joinpath(root, ".nvim", "swap")
+--
+--     if not (pcall(vim.fn.mkdir, undo_dir, "p") and pcall(vim.fn.mkdir, swap_dir, "p")) then
+--         return
+--     end
+--
+--     local gitignore = vim.fs.joinpath(root, ".nvim", ".gitignore")
+--     if not utils.fileExists(gitignore) then
+--         pcall(utils.writeFile, gitignore, "*\n")
+--     end
+--
+--     vim.o.undodir = undo_dir:gsub("\\", "/")
+--     vim.o.directory = swap_dir:gsub("\\", "/") .. "//"
+-- end
+
+-- vim.api.nvim_create_autocmd({ "BufNewFile", "BufReadPre", "BufWritePre" }, {
+--     desc = "Project-local undo/swap storage",
+--     group = vim.api.nvim_create_augroup("b_project_persistence", { clear = true }),
+--     callback = function(args)
+--         setup_project_persistence(args.file)
+--     end,
+-- })
+
 vim.api.nvim_create_autocmd({ "BufWinEnter" }, {
     desc = "Format options",
     group = vim.api.nvim_create_augroup("b_format_options", { clear = true }),
@@ -98,60 +126,92 @@ local function refreshGitStatus()
     end)
 end
 
-function _G.nvimStatusGit()
-    return git_status.text or ""
+local function getMiniIcon(category, name)
+    local ok_icons, icons = pcall(require, "mini.icons")
+    if not ok_icons then
+        return nil
+    end
+
+    local ok_entry, entry = pcall(icons.get, category, name)
+    if type(entry) == "table" then
+        entry = entry.character
+    end
+
+    if not ok_entry or type(entry) ~= "string" or entry == "" then
+        return nil
+    end
+
+    return entry
+end
+
+local function getLspSegment(buf_id)
+    local parts = {}
+
+    -- _uninitialized also includes clients still in their handshake
+    for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf_id, _uninitialized = true })) do
+        local lsp_icon = nil;
+
+        for _, ft in ipairs(vim.lsp.config[client.name].filetypes) do
+            local ext_icon = getMiniIcon("file", "file." .. ft)
+            if ext_icon ~= nil then
+                lsp_icon = ext_icon
+                break
+            end
+        end
+
+        if lsp_icon == nil then
+            lsp_icon = getMiniIcon("lsp", client.name) or utils.icons.Gear
+        end
+
+        table.insert(parts, string.format("%s %s", lsp_icon, tostring(client.name)))
+    end
+
+    return table.concat(parts, ", ")
+end
+
+local function statuslineIsVisible(buf_id)
+    local ignored_filetypes = {
+        ["TelescopePrompt"] = true,
+        ["help"] = true,
+    }
+    if ignored_filetypes[vim.bo[buf_id].filetype] then
+        return false
+    end
+
+    local ignored_buftypes = {
+        ["nofile"] = true,
+        ["prompt"] = true,
+        ["popup"] = true,
+        ["quickfix"] = true,
+        ["terminal"] = true,
+    }
+    return not ignored_buftypes[vim.bo[buf_id].buftype]
+end
+
+local function refreshStatuslines()
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+        local ok_buf, buf_id = pcall(vim.api.nvim_win_get_buf, win)
+        if ok_buf and statuslineIsVisible(buf_id) then
+            vim.api.nvim_set_option_value("statusline", table.concat({
+                " %f%m",
+                "%=",
+                getLspSegment(buf_id),
+                " ",
+                git_status.text or "",
+                " ",
+                "%l:%c",
+                " ",
+            }), { win = win })
+        end
+    end
 end
 
 vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "LspAttach", "LspDetach", "DirChanged" }, {
     desc = "Status line",
     group = vim.api.nvim_create_augroup("b_status_line", { clear = true }),
     callback = function()
-        local ignored_filetypes = {
-            ["TelescopePrompt"] = true,
-            ["help"] = true,
-        }
-        if ignored_filetypes[vim.bo.filetype] then
-            return
-        end
-
-        local ignored_buftypes = {
-            ["nofile"] = true,
-            ["prompt"] = true,
-            ["popup"] = true,
-            ["quickfix"] = true,
-            ["terminal"] = true,
-        }
-        if ignored_buftypes[vim.bo.buftype] then
-            return
-        end
-
-        local buf_id = vim.api.nvim_get_current_buf()
-
-        local getLspName = function()
-            local lsp_names = {}
-            for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf_id })) do
-                table.insert(lsp_names, tostring(client.name))
-            end
-
-            if #lsp_names == 0 then
-                return ""
-            end
-
-            return string.format("%s %s", utils.icons.Gear, table.concat(lsp_names, ", "))
-        end
-
         refreshGitStatus()
-
-        vim.opt_local.statusline = table.concat({
-            " %f%m",
-            "%=",
-            getLspName(),
-            " ",
-            "%{v:lua.nvimStatusGit()}",
-            " ",
-            "%l:%c",
-            " ",
-        })
+        vim.schedule(refreshStatuslines)
     end,
 })
 
@@ -183,7 +243,7 @@ function _G.qfFormat(info)
         return list
     end
 
-    for idx, item in ipairs(items) do
+    for _, item in ipairs(items) do
         if item then
             if item.bufnr == 0 and (item.text == "" or item.text == nil) then
                 table.insert(list, item.raw or "")
