@@ -24,9 +24,9 @@ vim.api.nvim_create_autocmd({ "BufWritePre" }, {
     pattern = "*",
     -- command = [[%s/\s\+$//e]],
     callback = function()
-        vim.schedule(function()
-            pcall(vim.cmd, [[%s/\s\+$//e]])
-        end)
+        local view = vim.fn.winsaveview()
+        pcall(vim.cmd, [[%s/\s\+$//e]])
+        vim.fn.winrestview(view)
     end,
 })
 

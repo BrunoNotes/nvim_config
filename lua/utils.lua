@@ -276,14 +276,16 @@ end
 M.runOnTerminal = function(self, opts)
     opts = opts or {}
 
-    if opts ~= {} then
-        if vim.fn.executable(opts.cmd) == 0 then
-            print(opts .. " not found")
+    if opts.cmd ~= nil then
+        local program = type(opts.cmd) == "table" and opts.cmd[1]
+            or vim.split(opts.cmd, "%s+")[1]
+        if vim.fn.executable(program) == 0 then
+            print(program .. " not found")
             return
         end
     end
 
-    local delete_buffer = opts.delete_buffer or true
+    local delete_buffer = opts.delete_buffer ~= false
     local buf = opts.buf or self.createBuffer(delete_buffer)
 
     local win = self.openFloatinWindow(buf)
@@ -294,7 +296,7 @@ M.runOnTerminal = function(self, opts)
         -- pty = true,
         term = true,
         on_exit = function(job, exit_code, event_type)
-            if vim.api.nvim_win_is_valid(win) and not delete_buffer then
+            if vim.api.nvim_win_is_valid(win) and delete_buffer then
                 vim.api.nvim_win_close(win, true)
             end
         end
@@ -376,7 +378,7 @@ M.changeCWD = function(self, ask_input)
     local file_cwd = vim.bo.filetype == "oil" and require("oil").get_current_dir() or vim.fn.expand("%:p:h")
     local in_path = ask_input and vim.fn.input("Path: ", file_cwd) or file_cwd
 
-    if (in_path ~= nil or in_path ~= "") then
+    if in_path ~= nil and in_path ~= "" then
         local path_to_change = in_path
         if string.sub(in_path, 1, 3) == "oil" then
             path_to_change = string.sub(in_path, 7, string.len(in_path))

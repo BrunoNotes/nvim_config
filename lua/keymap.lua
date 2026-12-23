@@ -56,7 +56,6 @@ vim.keymap.set("v", "J", ":move '>+1<CR>gv=gv", { desc = "Move text down" })
 vim.keymap.set("v", "K", ":move '<-2<CR>gv=gv", { desc = "Move text up" })
 vim.keymap.set("x", "K", ":move '<-2<CR>gv=gv", { desc = "Move text up" })
 vim.keymap.set("x", "J", ":move '>+1<CR>gv=gv", { desc = "Move text down" })
-vim.keymap.set("x", "p", [["_dP]], { desc = "Dont save deletion on buffer on paste" })
 vim.keymap.set("x", "p", '"_dP', { desc = "Paste on top of a word without copying" })
 vim.keymap.set("v", "<leader>y", "\"+y", { desc = "Copy to system clipboard" })
 vim.keymap.set("v", "p", '"_dP', { desc = "Paste on top of a word without copying" })
@@ -239,14 +238,6 @@ vim.keymap.set("n", "<A-q>", function()
         vim.cmd.copen()
     end
 end, { desc = "Toggle quickfix list" })
-
-vim.keymap.set("n", "<A-j>", function()
-    vim.cmd.cnext()
-end, { desc = "Goes to next quickfix list item" })
-
-vim.keymap.set("n", "<A-k>", function()
-    vim.cmd.cprevious()
-end, { desc = "Goes to next quickfix list item" })
 
 vim.keymap.set("n", "<leader>cj", function()
     vim.cmd.cle()
