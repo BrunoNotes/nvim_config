@@ -188,11 +188,29 @@ end, { desc = "Repeat spell correction to matching words" })
 
 vim.keymap.set("n", "<leader>cc", function()
     local message = vim.fn.input("Commit message: ")
-    return {
-        vim.cmd(":!git add . && git commit -m '" .. message .. "'"),
-        vim.api.nvim_feedkeys("<cr>", "n", false),
-        print("Commited: " .. message)
-    }
+    if message == "" then
+        return
+    end
+
+    vim.system({ "git", "add", "." }, nil, function(add)
+        if add.code ~= 0 then
+            vim.schedule(function()
+                vim.notify("git add failed: " .. (add.stderr or ""), vim.log.levels.ERROR)
+            end)
+            return
+        end
+
+        vim.system({ "git", "commit", "-m", message }, nil, function(commit)
+            vim.schedule(function()
+                if commit.code == 0 then
+                    print("Committed: " .. message)
+                else
+                    vim.notify("git commit failed: " .. (commit.stdout or commit.stderr or ""),
+                        vim.log.levels.ERROR)
+                end
+            end)
+        end)
+    end)
 end, { desc = "Quick commit" })
 
 vim.keymap.set("n", "<leader>qf", function()
@@ -260,11 +278,8 @@ end, { desc = "Run lazygit in a floating terminal" })
 local build_cmd = ""
 
 vim.keymap.set("n", "<A-b>", function()
-    local default_cmd = build_cmd == "" and "make" or build_cmd
-    local keys = vim.api.nvim_replace_termcodes(default_cmd, true, false, true)
-    vim.api.nvim_feedkeys(keys, "m", true)
-
-    local in_cmd = vim.fn.input("Command: ")
+    local default_cmd = build_cmd ~= "" and build_cmd or "make"
+    local in_cmd = vim.fn.input("Command: ", default_cmd)
     build_cmd = in_cmd
 
     if build_cmd ~= "" then

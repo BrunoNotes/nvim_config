@@ -149,7 +149,7 @@ function _G.customComplete(findstart, base)
 
         for _, snippet in pairs(snippets) do
             for word, imp in pairs(snippet) do
-                if base ~= "" and word:match("^" .. base) then
+                if base ~= "" and utils.stringStartsWith(word, base) then
                     local info = imp.body
 
                     if type(imp.body) ~= "table" then
@@ -214,16 +214,4 @@ vim.api.nvim_create_autocmd({ "CompleteDone" }, {
     end,
 })
 
-vim.api.nvim_create_autocmd({ "BufLeave", "WinLeave" }, {
-    group = vim.api.nvim_create_augroup("b_quickfix_exit", { clear = true }),
-    -- pattern = "qf",
-    callback = function()
-        local win_id = vim.api.nvim_get_current_win()
-        local win_info = vim.fn.getwininfo(win_id)[1]
 
-        -- Ensure it is a quickfix list, NOT a location list
-        if win_info and win_info.loclist == 0 then
-            print(vim.inspect(win_info))
-        end
-    end,
-})

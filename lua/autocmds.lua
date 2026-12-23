@@ -69,7 +69,40 @@ vim.api.nvim_create_autocmd({ "TermLeave" }, {
     end,
 })
 
-vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "LspAttach" }, {
+local git_status = {
+    cwd = nil,
+    text = nil,
+    pending = false,
+}
+
+local function refreshGitStatus()
+    if vim.fn.executable("git") == 0 then
+        return
+    end
+
+    local cwd = vim.uv.cwd()
+    if git_status.pending or git_status.cwd == cwd then
+        return
+    end
+
+    git_status.cwd = cwd
+    git_status.pending = true
+
+    vim.system({ "git", "branch", "--show-current" }, { cwd = cwd }, function(result)
+        vim.schedule(function()
+            git_status.pending = false
+            local branch = result.code == 0 and (result.stdout:gsub("%s+$", "")) or ""
+            git_status.text = branch ~= "" and string.format("%s %s", utils.icons.Git, branch) or ""
+            pcall(vim.cmd, "redrawstatus")
+        end)
+    end)
+end
+
+function _G.nvimStatusGit()
+    return git_status.text or ""
+end
+
+vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "LspAttach", "LspDetach", "DirChanged" }, {
     desc = "Status line",
     group = vim.api.nvim_create_augroup("b_status_line", { clear = true }),
     callback = function()
@@ -94,67 +127,29 @@ vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "LspAttach" }, {
 
         local buf_id = vim.api.nvim_get_current_buf()
 
-        local getFileName = function()
-            local file_path = vim.api.nvim_buf_get_name(buf_id)
+        local getLspName = function()
+            local lsp_names = {}
+            for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf_id })) do
+                table.insert(lsp_names, tostring(client.name))
+            end
 
-            file_path = string.gsub(file_path, vim.loop.cwd() .. utils.path_char, "")
-
-            return file_path
-        end
-
-        local getGitStatus = function()
-            -- check if git exists
-            if vim.fn.executable("git") == 1 then
-                local is_git_repo = vim.fn.system { "git", "rev-parse", "--is-inside-work-tree" }:gsub("\n[^\n]*(\n?)$",
-                    "%1")
-                if (is_git_repo == "true") then
-                    local git_branch = vim.fn.system { "git", "branch", "--show-current" }:gsub("\n[^\n]*(\n?)$", "%1")
-                    return string.format('%s %s', utils.icons.Git, git_branch)
-                else
-                    return ""
-                end
-            else
+            if #lsp_names == 0 then
                 return ""
             end
+
+            return string.format("%s %s", utils.icons.Gear, table.concat(lsp_names, ", "))
         end
 
-        local getLspName = function()
-            local lsp_clients = vim.lsp.get_clients({ bufnr = buf_id })
-
-            if lsp_clients ~= nil then
-                local lsp_names = ""
-                for _, value in ipairs(lsp_clients) do
-                    if lsp_names == "" then
-                        lsp_names = tostring(value.name)
-                    else
-                        lsp_names = lsp_names .. ", " .. tostring(value.name)
-                    end
-                end
-
-                local lsp_icon = utils.icons.Gear
-
-                if lsp_names ~= "" then
-                    -- return string.format('LSP: %s', lsp_names)
-                    return string.format('%s %s', lsp_icon, lsp_names)
-                else
-                    return ""
-                end
-            end
-        end
+        refreshGitStatus()
 
         vim.opt_local.statusline = table.concat({
-            -- left
-            " ",
-            getFileName(),
+            " %f%m",
             "%=",
-            -- middle
-            "%=",
-            -- right
             getLspName(),
             " ",
-            getGitStatus(),
+            "%{v:lua.nvimStatusGit()}",
             " ",
-            '%l:%c',
+            "%l:%c",
             " ",
         })
     end,
@@ -247,7 +242,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
         vim.diagnostic.config({ underline = { severity = { min = vim.diagnostic.severity.HINT } } })
         vim.api.nvim_set_hl(0, "DiagnosticUnnecessary", {})
 
-        if client:supports_method("textDocument/completion") then
+        if not package.loaded["blink.cmp"] and client:supports_method("textDocument/completion") then
             -- adds completion to the default list (<C-x><C-o>)
             vim.lsp.completion.enable(
                 true,
