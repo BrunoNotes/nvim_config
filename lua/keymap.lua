@@ -133,21 +133,68 @@ vim.keymap.set("n", "J", "mzJ`z", { desc = "Leaves the mouse in place while movi
 vim.keymap.set("n", "<leader>y", "\"+y", { desc = "Copy to system clipboard" })
 vim.keymap.set("n", "<leader>Y", "\"+Y", { desc = "Copy to system clipboard" })
 
+local function growBorder(side)
+    local cur = vim.api.nvim_get_current_win()
+
+    local function geom(win)
+        local pos = vim.api.nvim_win_get_position(win)
+        return {
+            id = win,
+            row = pos[1],
+            col = pos[2],
+            width = vim.api.nvim_win_get_width(win),
+            height = vim.api.nvim_win_get_height(win),
+        }
+    end
+
+    local me = geom(cur)
+
+    local function adjacent(edge_before, edge_after)
+        return edge_after - edge_before == 0 or edge_after - edge_before == 1
+    end
+
+    local target
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if win ~= cur and vim.api.nvim_win_get_config(win).relative == "" and not target then
+            local w = geom(win)
+            local v_overlaps = w.row < me.row + me.height and me.row < w.row + w.height
+            local h_overlaps = w.col < me.col + me.width and me.col < w.col + w.width
+            if side == "left" and v_overlaps and adjacent(w.col + w.width, me.col) then
+                target = w
+            elseif side == "right" and v_overlaps and adjacent(me.col + me.width, w.col) then
+                target = w
+            elseif side == "down" and h_overlaps and adjacent(me.row + me.height, w.row) then
+                target = w
+            elseif side == "up" and h_overlaps and adjacent(w.row + w.height, me.row) then
+                target = w
+            end
+        end
+    end
+
+    target = target or me
+    local anchors = { left = "left", right = "right", up = "top", down = "bottom" }
+    local width_axis = side == "left" or side == "right"
+    pcall(vim.api.nvim_win_resize, target.id,
+        width_axis and target.width + 2 or -1,
+        width_axis and -1 or target.height + 2,
+        { anchor = anchors[side] })
+end
+
 vim.keymap.set("n", "<A-k>", function()
-    vim.cmd(":resize -2")
-end, { desc = "Resize window up" })
+    growBorder("down")
+end, { desc = "Move horizontal border up" })
 
 vim.keymap.set("n", "<A-j>", function()
-    vim.cmd(":resize +2")
-end, { desc = "Resize window do wn" })
+    growBorder("up")
+end, { desc = "Move horizontal border down" })
 
 vim.keymap.set("n", "<A-h>", function()
-    vim.cmd(":vertical resize  +2")
-end, { desc = "Resize  window left" })
+    growBorder("right")
+end, { desc = "Move vertical border right" })
 
 vim.keymap.set("n", "<A-l>", function()
-    vim.cmd(":vertical resize -2")
-end, { desc = "Resize window rigt" })
+    growBorder("left")
+end, { desc = "Move vertical border left" })
 
 vim.keymap.set("n", "<C-w>r", "<C-w><C-r>", { desc = "Swap windows position" })
 
