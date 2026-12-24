@@ -63,6 +63,18 @@ require("usercmds")
 
 require("plugins")
 
+vim.lsp.config('*', {
+    capabilities = {
+        textDocument = {
+            completion = {
+                completionItem = {
+                    snippetSupport = false,
+                },
+            },
+        },
+    },
+})
+
 vim.diagnostic.config({
     signs = {
         text = {
